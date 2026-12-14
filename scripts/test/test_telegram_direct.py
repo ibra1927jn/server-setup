@@ -2,8 +2,10 @@
 Test directo: enviar mensaje a Telegram usando la API del bot.
 Si esto no funciona, el problema es el token o el chatID.
 """
+
 import json
-from shared_config import get_ssh_client, TELEGRAM_CHAT_ID
+
+from shared_config import TELEGRAM_CHAT_ID, get_ssh_client
 
 
 def main():
@@ -64,9 +66,10 @@ def main():
 
     # Also check n8n logs for the latest execution
     print("\n=== N8N LOGS (telegram related) ===")
-    _, o, _ = ssh.exec_command("docker logs n8n-n8n-1 --tail 50 2>&1 | grep -i -E '(telegram|error|fail|cred)' | tail -10")
+    docker_log_cmd = "docker logs n8n-n8n-1 --tail 50 2>&1 | grep -i -E '(telegram|error|fail|cred)' | tail -10"
+    _, o, _ = ssh.exec_command(docker_log_cmd)
     logs = o.read().decode().strip()
-    print(logs if logs else "  (no relevant logs)")
+    print(logs or "  (no relevant logs)")
 
     ssh.close()
     print("\nDone!")

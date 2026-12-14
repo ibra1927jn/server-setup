@@ -1,13 +1,9 @@
 from shared_config import get_ssh_client
 
-ssh = get_ssh_client()
 
-# Read current dashboard
-_, o, _ = ssh.exec_command("cat /var/www/dashboard/index.html")
-current_html = o.read().decode()
-
-# Chat widget code to inject before </body>
-chat_widget = '''
+def _build_chat_widget():
+    """Build the AI chat widget HTML/CSS/JS to inject into the dashboard."""
+    return """
 <!-- AI Chat Widget -->
 <style>
   #chat-toggle {
@@ -45,9 +41,12 @@ chat_widget = '''
     flex: 1; overflow-y: auto; padding: 14px; max-height: 320px;
     display: flex; flex-direction: column; gap: 10px;
   }
-  .msg { padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; max-width: 85%; word-wrap: break-word; }
-  .msg.user { background: rgba(124,58,237,0.25); color: #e2e8f0; align-self: flex-end; border-bottom-right-radius: 4px; }
-  .msg.bot { background: rgba(255,255,255,0.06); color: #cbd5e1; align-self: flex-start; border-bottom-left-radius: 4px; }
+  .msg { padding: 10px 14px; border-radius: 12px; font-size: 13px;
+    line-height: 1.5; max-width: 85%; word-wrap: break-word; }
+  .msg.user { background: rgba(124,58,237,0.25); color: #e2e8f0;
+    align-self: flex-end; border-bottom-right-radius: 4px; }
+  .msg.bot { background: rgba(255,255,255,0.06); color: #cbd5e1;
+    align-self: flex-start; border-bottom-left-radius: 4px; }
   .msg.typing { color: #94a3b8; font-style: italic; }
 
   #chat-input-area {
@@ -71,7 +70,8 @@ chat_widget = '''
 </style>
 
 <button id="chat-toggle" onclick="toggleChat()" title="Chat con IA">
-  <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+  <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1
+    0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
 </button>
 
 <div id="chat-panel">
@@ -80,7 +80,7 @@ chat_widget = '''
     <span>AgenticOS IA</span>
     <small>GLM-4.5 Air</small>
   </div>
-  <div id="chat-messages" id="chat-messages"></div>
+  <div id="chat-messages"></div>
   <div id="chat-input-area">
     <input id="chat-input" type="text" placeholder="Escribe tu pregunta..." autocomplete="off"
            onkeydown="if(event.key==='Enter')sendChat()">
@@ -153,16 +153,28 @@ chat_widget = '''
     btn.disabled = false;
   }
 </script>
-'''
+"""
 
-# Inject before </body>
-new_html = current_html.replace('</body>', chat_widget + '\\n</body>')
 
-# Upload via SFTP
-with ssh.open_sftp() as sftp:
-    with sftp.file('/var/www/dashboard/index.html', 'w') as f:
+def main():
+    ssh = get_ssh_client()
+
+    # Read current dashboard
+    _, o, _ = ssh.exec_command("cat /var/www/dashboard/index.html")
+    current_html = o.read().decode()
+
+    # Inject before </body>
+    chat_widget = _build_chat_widget()
+    new_html = current_html.replace("</body>", chat_widget + "\n</body>")
+
+    # Upload via SFTP
+    with ssh.open_sftp() as sftp, sftp.file("/var/www/dashboard/index.html", "w") as f:
         f.write(new_html)
 
-print("Chat widget deployed to dashboard!")
+    print("Chat widget deployed to dashboard!")
 
-ssh.close()
+    ssh.close()
+
+
+if __name__ == "__main__":
+    main()

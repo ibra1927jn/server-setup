@@ -1,8 +1,9 @@
 """Tests for rebuild_v2.py credential extraction, workflow structures, and line parsing."""
+
 import json
 
-
 # --- Credential extraction logic (mirrors rebuild_v2.py lines 17-21) ---
+
 
 def _extract_credentials(creds):
     """Extract telegram and SSH credentials from n8n credential list."""
@@ -68,6 +69,7 @@ def test_extract_last_wins_on_duplicate():
 
 # --- Workflow ID mapping (mirrors rebuild_v2.py lines 26-31) ---
 
+
 def _build_wf_id_map(existing_workflows):
     """Build name->id mapping from exported workflows."""
     wf_ids = {}
@@ -91,6 +93,7 @@ def test_build_wf_id_map_empty():
 
 # --- Workflow structure validation ---
 
+
 def _make_crypto_workflow(wf_id, chat_id, tg_cred):
     """Build Crypto Portfolio Alerts workflow (mirrors rebuild_v2.py lines 37-80)."""
     return {
@@ -108,7 +111,11 @@ def _make_crypto_workflow(wf_id, chat_id, tg_cred):
             },
             {
                 "parameters": {
-                    "url": "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,ripple,dogecoin&vs_currencies=usd&include_24hr_change=true",
+                    "url": (
+                        "https://api.coingecko.com/api/v3/simple/price"
+                        "?ids=bitcoin,ethereum,solana,ripple,dogecoin"
+                        "&vs_currencies=usd&include_24hr_change=true"
+                    ),
                     "options": {},
                 },
                 "name": "Get Prices",
@@ -162,18 +169,19 @@ def test_crypto_workflow_is_json_serializable():
 
 def test_crypto_workflow_uses_chat_id():
     wf = _make_crypto_workflow("id1", "CHAT456", {"id": "t1", "name": "TG"})
-    tg_node = [n for n in wf["nodes"] if n["name"] == "Send Telegram"][0]
+    tg_node = next(n for n in wf["nodes"] if n["name"] == "Send Telegram")
     assert tg_node["parameters"]["chatId"] == "CHAT456"
 
 
 def test_crypto_workflow_credential_ref():
     cred = {"id": "cred-xyz", "name": "My TG Bot"}
     wf = _make_crypto_workflow("id1", "123", cred)
-    tg_node = [n for n in wf["nodes"] if n["name"] == "Send Telegram"][0]
+    tg_node = next(n for n in wf["nodes"] if n["name"] == "Send Telegram")
     assert tg_node["credentials"]["telegramApi"] == cred
 
 
 # --- Workflow filename generation (mirrors rebuild_v2.py line 226) ---
+
 
 def _workflow_filename(name):
     """Generate filename for workflow export."""
@@ -197,6 +205,7 @@ def test_filename_github():
 
 
 # --- Pipe-delimited line parsing (mirrors final_pendientes.py lines 23-27) ---
+
 
 def _parse_workflow_list(lines):
     """Parse n8n list:workflow output (pipe-delimited)."""
@@ -245,6 +254,7 @@ def test_parse_mixed_lines():
 
 
 # --- Reset password template (mirrors reset_pw_v3.py line 43) ---
+
 
 def _inject_password(template, password):
     """Replace placeholder with actual password."""

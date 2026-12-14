@@ -1,6 +1,8 @@
 """Deploy n8n to Hetzner VPS via Docker Compose"""
+
 import time
-from shared_config import get_ssh_client, VPS_HOST, N8N_EMAIL, N8N_PASSWORD
+
+from shared_config import N8N_EMAIL, N8N_PASSWORD, VPS_HOST, get_ssh_client
 
 DOCKER_COMPOSE_TEMPLATE = """version: '3.8'
 
@@ -51,18 +53,19 @@ NGINX_CONF = """server {
 }
 """
 
+
 def run(ssh, cmd, label="", timeout=120):
     if label:
-        print(f"\n{'='*50}")
+        print(f"\n{'=' * 50}")
         print(f"  {label}")
-        print(f"{'='*50}")
+        print(f"{'=' * 50}")
     print(f"$ {cmd[:100]}")
     _, o, e = ssh.exec_command(cmd, timeout=timeout)
     out = o.read().decode().strip()
     err = e.read().decode().strip()
     if out:
         print(out)
-    if err and 'WARNING' not in err and 'warn' not in err.lower():
+    if err and "WARNING" not in err and "warn" not in err.lower():
         print(f"[stderr] {err}")
     return out
 
@@ -108,7 +111,8 @@ def main():
 
     # 7. Verify
     run(ssh, "docker ps --filter name=n8n --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'", "Container status")
-    run(ssh, "curl -s -o /dev/null -w '%{http_code}' http://localhost:5678/ 2>/dev/null || echo 'NOT_READY'", "Health check")
+    health_cmd = "curl -s -o /dev/null -w '%{http_code}' http://localhost:5678/ 2>/dev/null || echo 'NOT_READY'"
+    run(ssh, health_cmd, "Health check")
 
     sftp.close()
     ssh.close()

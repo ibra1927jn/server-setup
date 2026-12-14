@@ -1,12 +1,8 @@
-"""Tests for fase2_deploy.py workflow data structures and gen_id()"""
+"""Tests for fase2_deploy.py workflow data structures."""
+
 import json
-import random
-import string
 
-
-def gen_id():
-    """Replicate gen_id from fase2_deploy (avoids importing the module which calls SSH)."""
-    return "".join(random.choices(string.ascii_letters + string.digits, k=16))
+from deploy.fase2_deploy import gen_id
 
 
 def test_gen_id_length():
@@ -29,9 +25,12 @@ def test_workflow_structure_daily_briefing():
         "id": gen_id(),
         "name": "Daily Briefing",
         "nodes": [
-            {"parameters": {"rule": {"interval": [{"triggerAtHour": 8}]}},
-             "id": gen_id(), "name": "Cron 8AM",
-             "type": "n8n-nodes-base.scheduleTrigger"},
+            {
+                "parameters": {"rule": {"interval": [{"triggerAtHour": 8}]}},
+                "id": gen_id(),
+                "name": "Cron 8AM",
+                "type": "n8n-nodes-base.scheduleTrigger",
+            },
         ],
         "connections": {},
         "active": True,
@@ -50,9 +49,12 @@ def test_workflow_structure_uptime_monitor():
         "id": gen_id(),
         "name": "Uptime Monitor",
         "nodes": [
-            {"parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 5}]}},
-             "id": gen_id(), "name": "Every 5 min",
-             "type": "n8n-nodes-base.scheduleTrigger"},
+            {
+                "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 5}]}},
+                "id": gen_id(),
+                "name": "Every 5 min",
+                "type": "n8n-nodes-base.scheduleTrigger",
+            },
         ],
         "connections": {},
         "active": True,

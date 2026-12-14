@@ -1,4 +1,5 @@
 """Tests for shared_config module — validates config loading and SSH client factory."""
+
 import os
 from unittest.mock import patch
 
@@ -31,18 +32,24 @@ def test_get_ssh_client_requires_host():
     """get_ssh_client raises ValueError when no host is configured."""
     from shared_config import get_ssh_client
 
-    with patch.dict(os.environ, {}, clear=False):
-        with pytest.raises(ValueError, match="VPS_HOST"):
-            get_ssh_client(host="", password="fake")
+    with patch.dict(os.environ, {}, clear=False), pytest.raises(ValueError, match="VPS_HOST"):
+        get_ssh_client(host="", password="fake")
 
 
 def test_config_values_are_strings():
     """All config values should be strings (not None)."""
     from shared_config import (
-        VPS_HOST, VPS_USER, VPS_PASS, N8N_URL,
-        N8N_EMAIL, N8N_PASSWORD, N8N_API_KEY,
-        TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID,
-        OPENROUTER_API_KEY, GITHUB_PAT,
+        GITHUB_PAT,
+        N8N_API_KEY,
+        N8N_EMAIL,
+        N8N_PASSWORD,
+        N8N_URL,
+        OPENROUTER_API_KEY,
+        TELEGRAM_BOT_TOKEN,
+        TELEGRAM_CHAT_ID,
+        VPS_HOST,
+        VPS_PASS,
+        VPS_USER,
     )
 
     for name, val in [
@@ -158,3 +165,69 @@ def test_vps_ssh_key_path_is_string():
     from shared_config import VPS_SSH_KEY_PATH
 
     assert isinstance(VPS_SSH_KEY_PATH, str)
+
+
+def test_fetch_n8n_credentials_finds_both(mocker):
+    """fetch_n8n_credentials returns telegram and SSH creds when present."""
+    import json
+
+    from shared_config import fetch_n8n_credentials
+
+    creds_json = json.dumps(
+        [
+            {"id": "1", "name": "Telegram", "type": "telegramApi"},
+            {"id": "2", "name": "SSH Server", "type": "sshPassword"},
+            {"id": "3", "name": "Other", "type": "httpBasicAuth"},
+        ]
+    )
+    mock_ssh = mocker.MagicMock()
+    mock_stdout = mocker.MagicMock()
+    mock_stdout.read.return_value = creds_json.encode()
+    mock_ssh.exec_command.return_value = (None, mock_stdout, None)
+
+    tg, ssh = fetch_n8n_credentials(mock_ssh)
+
+    assert tg == {"id": "1", "name": "Telegram"}
+    assert ssh == {"id": "2", "name": "SSH Server"}
+
+
+def test_load_dotenv_called_when_env_exists():
+    """shared_config calls load_dotenv when .env file exists."""
+    import importlib
+    from pathlib import Path
+    from unittest.mock import patch
+
+    env_path = Path(__file__).parent.parent / ".env"
+    env_existed = env_path.exists()
+
+    import shared_config
+
+    try:
+        if not env_existed:
+            env_path.write_text("")
+
+        with patch("dotenv.load_dotenv") as mock_load:
+            importlib.reload(shared_config)
+            mock_load.assert_called_once_with(env_path)
+    finally:
+        if not env_existed:
+            env_path.unlink(missing_ok=True)
+        importlib.reload(shared_config)
+
+
+def test_fetch_n8n_credentials_none_when_missing(mocker):
+    """fetch_n8n_credentials returns (None, None) when no matching creds."""
+    import json
+
+    from shared_config import fetch_n8n_credentials
+
+    creds_json = json.dumps([{"id": "9", "name": "Other", "type": "httpBasicAuth"}])
+    mock_ssh = mocker.MagicMock()
+    mock_stdout = mocker.MagicMock()
+    mock_stdout.read.return_value = creds_json.encode()
+    mock_ssh.exec_command.return_value = (None, mock_stdout, None)
+
+    tg, ssh = fetch_n8n_credentials(mock_ssh)
+
+    assert tg is None
+    assert ssh is None

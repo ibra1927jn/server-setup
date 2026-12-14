@@ -1,5 +1,7 @@
 """Tests for _mkdir_p() in deploy/deploy_ct4.py"""
+
 from unittest.mock import MagicMock
+
 from deploy.deploy_ct4 import _mkdir_p
 
 
@@ -31,10 +33,12 @@ def test_skips_existing_dirs():
 def test_mixed_existing_and_new():
     sftp = MagicMock()
     # /root exists, /root/newdir does not
+
     def stat_side_effect(path):
         if path == "/root":
             return MagicMock()
         raise FileNotFoundError
+
     sftp.stat.side_effect = stat_side_effect
     _mkdir_p(sftp, "/root/newdir")
     sftp.mkdir.assert_called_once_with("/root/newdir")

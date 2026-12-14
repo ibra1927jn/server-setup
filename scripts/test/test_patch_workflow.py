@@ -1,4 +1,5 @@
 """Tests for JSON manipulation logic used in patch_workflow.py"""
+
 import json
 
 
@@ -12,9 +13,7 @@ def _sample_workflow():
         ],
         "connections": {
             "Telegram Trigger": {"main": [[{"node": "AI Agent1", "type": "main", "index": 0}]]},
-            "OpenAI Chat Model": {
-                "ai_languageModel": [[{"node": "AI Agent1", "type": "ai_languageModel", "index": 0}]]
-            },
+            "OpenAI Chat Model": {"ai_languageModel": [[{"node": "AI Agent1", "type": "ai_languageModel", "index": 0}]]},
         },
         "active": False,
     }
@@ -49,15 +48,12 @@ def test_filter_noop_when_not_present():
 def test_connection_rebuild():
     """After deleting old connection, new one should be created."""
     conns = {"OpenAI Chat Model": {"old": "data"}, "Trigger": {"main": []}}
-    if "OpenAI Chat Model" in conns:
-        del conns["OpenAI Chat Model"]
+    conns.pop("OpenAI Chat Model", None)
     assert "OpenAI Chat Model" not in conns
     assert "Trigger" in conns  # other connections preserved
 
     # Rebuild
-    conns["OpenAI Chat Model"] = {
-        "ai_languageModel": [[{"node": "AI Agent1", "type": "ai_languageModel", "index": 0}]]
-    }
+    conns["OpenAI Chat Model"] = {"ai_languageModel": [[{"node": "AI Agent1", "type": "ai_languageModel", "index": 0}]]}
     assert "ai_languageModel" in conns["OpenAI Chat Model"]
 
 
@@ -110,5 +106,5 @@ def test_full_patch_roundtrip():
     serialized = json.dumps(wf)
     restored = json.loads(serialized)
     assert len(restored["nodes"]) == 3
-    model_node = [n for n in restored["nodes"] if n["name"] == "OpenAI Chat Model"][0]
+    model_node = next(n for n in restored["nodes"] if n["name"] == "OpenAI Chat Model")
     assert model_node["parameters"]["model"] == "gpt-4"

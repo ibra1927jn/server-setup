@@ -1,5 +1,8 @@
 """Ejecutar cada workflow nuevo individualmente y capturar errores"""
-import json, time
+
+import json
+import time
+
 from shared_config import get_ssh_client
 
 
@@ -17,9 +20,9 @@ def main():
             continue
 
         wid = wf["id"]
-        print(f"\n{'='*50}")
+        print(f"\n{'=' * 50}")
         print(f"WORKFLOW: {name} ({wid})")
-        print(f"{'='*50}")
+        print(f"{'=' * 50}")
         print(f"Active: {wf.get('active')}")
 
         # Show nodes detail
