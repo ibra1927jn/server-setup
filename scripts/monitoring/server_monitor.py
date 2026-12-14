@@ -27,6 +27,7 @@ from pathlib import Path
 # Add parent dir so shared_config is importable
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+
 def _load_telegram_config():
     """Load Telegram config from shared_config or environment."""
     try:
@@ -35,6 +36,7 @@ def _load_telegram_config():
         return os.getenv("TELEGRAM_BOT_TOKEN", ""), os.getenv("TELEGRAM_CHAT_ID", "")
     else:
         return TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+
 
 _TG_TOKEN, _TG_CHAT = _load_telegram_config()
 
@@ -57,10 +59,12 @@ WARNING = "warning"
 CRITICAL = "critical"
 
 SEVERITY_EMOJI = {
-    INFO: "\u2705",       # green check
+    INFO: "\u2705",  # green check
     WARNING: "\u26a0\ufe0f",  # warning sign
-    CRITICAL: "\U0001f534",   # red circle
+    CRITICAL: "\U0001f534",  # red circle
 }
+
+_STATUS_FROM_SEVERITY = {INFO: "ok", WARNING: "warning", CRITICAL: "critical"}
 
 STATE_DIR = Path(os.getenv("MON_STATE_DIR", "/opt/heartbeat/state"))
 LOG_DIR = Path(os.getenv("MON_LOG_DIR", "/opt/heartbeat/logs"))
@@ -85,6 +89,7 @@ class MonitorReport:
 
 
 # ── System checks ────────────────────────────────────────────
+
 
 def check_disk() -> list[CheckResult]:
     """Check disk usage for all mounted filesystems."""
@@ -119,13 +124,15 @@ def check_disk() -> list[CheckResult]:
         else:
             severity = INFO
 
-        results.append(CheckResult(
-            name=f"disk:{mount}",
-            status="critical" if severity == CRITICAL else "warning" if severity == WARNING else "ok",
-            value=f"{pct}%",
-            message=f"{mount}: {used}/{size} ({pct}%), {avail} free",
-            severity=severity,
-        ))
+        results.append(
+            CheckResult(
+                name=f"disk:{mount}",
+                status=_STATUS_FROM_SEVERITY[severity],
+                value=f"{pct}%",
+                message=f"{mount}: {used}/{size} ({pct}%), {avail} free",
+                severity=severity,
+            )
+        )
 
     return results or [CheckResult("disk", INFO, "N/A", "No monitored filesystems found")]
 
@@ -154,7 +161,7 @@ def check_ram() -> CheckResult:
 
             return CheckResult(
                 name="ram",
-                status="critical" if severity == CRITICAL else "warning" if severity == WARNING else "ok",
+                status=_STATUS_FROM_SEVERITY[severity],
                 value=f"{pct}%",
                 message=f"RAM: {used}MB / {total}MB ({pct}%), {available}MB available",
                 severity=severity,
@@ -188,7 +195,7 @@ def check_swap() -> CheckResult:
 
             return CheckResult(
                 name="swap",
-                status="critical" if severity == CRITICAL else "warning" if severity == WARNING else "ok",
+                status=_STATUS_FROM_SEVERITY[severity],
                 value=f"{pct}%",
                 message=f"Swap: {used}MB / {total}MB ({pct}%)",
                 severity=severity,
@@ -237,7 +244,7 @@ def check_cpu() -> CheckResult:
 
     return CheckResult(
         name="cpu",
-        status="critical" if severity == CRITICAL else "warning" if severity == WARNING else "ok",
+        status=_STATUS_FROM_SEVERITY[severity],
         value=f"{pct}%",
         message=f"CPU: {pct}% utilized",
         severity=severity,
@@ -263,7 +270,7 @@ def check_load() -> CheckResult:
 
     return CheckResult(
         name="load",
-        status="critical" if severity == CRITICAL else "warning" if severity == WARNING else "ok",
+        status=_STATUS_FROM_SEVERITY[severity],
         value=f"{load5:.2f}",
         message=f"Load avg: {load1:.2f} / {load5:.2f} / {load15:.2f} ({ncpu} CPUs, ratio={ratio:.2f})",
         severity=severity,
@@ -271,6 +278,7 @@ def check_load() -> CheckResult:
 
 
 # ── Docker checks ────────────────────────────────────────────
+
 
 def check_docker() -> list[dict]:
     """Check Docker container health. Returns list of container status dicts."""
@@ -305,13 +313,15 @@ def check_docker() -> list[dict]:
         elif "Restarting" in status:
             health = "restarting"
 
-        containers.append({
-            "id": cid,
-            "name": name,
-            "image": image,
-            "status": status,
-            "health": health,
-        })
+        containers.append(
+            {
+                "id": cid,
+                "name": name,
+                "image": image,
+                "status": status,
+                "health": health,
+            }
+        )
 
     return containers
 
@@ -319,11 +329,15 @@ def check_docker() -> list[dict]:
 def docker_check_results(containers: list[dict]) -> list[CheckResult]:
     """Convert docker container list to CheckResults."""
     if not containers:
-        return [CheckResult(
-            "docker", INFO, "N/A",
-            "Docker: no containers found or no access",
-            severity=INFO,
-        )]
+        return [
+            CheckResult(
+                "docker",
+                INFO,
+                "N/A",
+                "Docker: no containers found or no access",
+                severity=INFO,
+            )
+        ]
 
     results = []
     for c in containers:
@@ -334,18 +348,21 @@ def docker_check_results(containers: list[dict]) -> list[CheckResult]:
         else:
             severity = INFO
 
-        results.append(CheckResult(
-            name=f"docker:{c['name']}",
-            status=c["health"],
-            value=c["health"],
-            message=f"{c['name']} ({c['image']}): {c['status']}",
-            severity=severity,
-        ))
+        results.append(
+            CheckResult(
+                name=f"docker:{c['name']}",
+                status=c["health"],
+                value=c["health"],
+                message=f"{c['name']} ({c['image']}): {c['status']}",
+                severity=severity,
+            )
+        )
 
     return results
 
 
 # ── Telegram alerting ────────────────────────────────────────
+
 
 def send_telegram(message: str, token: str = "", chat_id: str = "") -> bool:
     """Send a Telegram message. Returns True on success."""
@@ -365,12 +382,14 @@ def send_telegram(message: str, token: str = "", chat_id: str = "") -> bool:
         message = message[:3990] + "\n..."
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
-    data = urllib.parse.urlencode({
-        "chat_id": chat_id,
-        "text": message,
-        "parse_mode": "Markdown",
-        "disable_web_page_preview": "true",
-    }).encode()
+    data = urllib.parse.urlencode(
+        {
+            "chat_id": chat_id,
+            "text": message,
+            "parse_mode": "Markdown",
+            "disable_web_page_preview": "true",
+        }
+    ).encode()
 
     try:
         req = urllib.request.Request(url, data=data, method="POST")  # noqa: S310
@@ -434,7 +453,7 @@ def should_alert(report: MonitorReport) -> bool:
 
     try:
         if state_file.exists():
-            with state_file.open() as f:
+            with state_file.open(encoding="utf-8") as f:
                 state = json.load(f)
             last_time = state.get("timestamp", 0)
             last_severity = state.get("severity", INFO)
@@ -448,7 +467,7 @@ def should_alert(report: MonitorReport) -> bool:
     # Save state
     try:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
-        with state_file.open("w") as f:
+        with state_file.open("w", encoding="utf-8") as f:
             json.dump({"timestamp": now, "severity": report.overall_severity}, f)
     except OSError:
         pass  # State dir may not be writable
@@ -457,6 +476,7 @@ def should_alert(report: MonitorReport) -> bool:
 
 
 # ── Main ─────────────────────────────────────────────────────
+
 
 def run_checks() -> MonitorReport:
     """Run all monitoring checks and return a report."""
@@ -520,8 +540,6 @@ def main():
 
     # Decide whether to alert
     do_alert = args.force_alert or args.info_alert or should_alert(report)
-    if args.info_alert and report.overall_severity == INFO:
-        do_alert = True
 
     if do_alert:
         success = send_telegram(msg)
