@@ -1,5 +1,5 @@
 """Check execution result and logs after workflow rebuild"""
-import json, time
+import time
 from shared_config import get_ssh_client
 
 ssh = get_ssh_client()
@@ -34,7 +34,7 @@ for line in lines.split("\n"):
         try:
             out = o.read().decode()
             print(f"Execute output: {out[:500]}")
-        except:
+        except Exception:
             print("(timeout)")
         
         time.sleep(3)
